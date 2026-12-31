@@ -1,0 +1,203 @@
+---
+import { render, getCollection, type CollectionEntry } from "astro:content";
+import BaseHead from "$components/BaseHead.astro";
+import Header from "$components/Header.astro";
+import Footer from "$components/Footer.astro";
+import { kSiteTitle } from "$consts";
+
+export async function getStaticPaths() {
+  const projects = await getCollection("project");
+  return projects.map((project) => ({
+    params: { slug: project.id },
+    props: project,
+  }));
+}
+
+type ProjectMeta = {
+  platform?: string;
+  stack?: string[];
+  website?: string;
+  github?: string;
+  heroImage?: string;
+  heroAlt?: string;
+};
+
+// Kept here so content/project/*.typ stays compatible with typ/templates/blog.typ
+const PROJECT_META: Record<string, ProjectMeta> = {
+  "nil-lang": {
+    platform: "CLI",
+    stack: ["Rust"],
+    github: "https://github.com/achester88/nil",
+    heroImage: "/nil-demo2.png",
+    heroAlt: "Screenshot of NIL code running in terminal",
+  },
+  tuimenu: {
+    platform: "CLI",
+    stack: ["Rust"],
+    website: "https://crates.io/crates/tuimenu",
+    github: "https://github.com/achester88/tuimenu",
+    heroImage: "/tuimenu-full.png",
+    heroAlt: "Screenshot of tuimenu in terminal",
+  },
+  "personal-website": {
+    platform: "Web",
+    stack: ["Astro", "Typst", "TypeScript"],
+    website: "https://www.achester88.dev",
+    github: "https://github.com/achester88/personal-website",
+    heroImage: "/website-07-09-2024.png",
+    heroAlt: "Screenshot of the previous personal website homepage",
+  },
+};
+
+type Props = CollectionEntry<"project">;
+const project = Astro.props;
+const { Content } = await render(project);
+const meta = PROJECT_META[project.id] || {
+  platform: project.data.platform,
+  stack: project.data.stack,
+  website: project.data.website,
+  github: project.data.github,
+  heroImage: project.data.heroImage,
+  heroAlt: project.data.title,
+};
+const heroImage = meta.heroImage || project.data.heroImage;
+const heroAlt = meta.heroAlt || project.data.title;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <BaseHead
+      title={`${project.data.title} | ${kSiteTitle}`}
+      description={project.data.description}
+    />
+    <style>
+      .project-card {
+        background: var(--raw-bg-color);
+        padding: 1.5rem;
+        border-radius: 6px;
+      }
+      .project-title {
+        margin: 0 0 1rem;
+        font-size: 1.75rem;
+      }
+      .project-title::before {
+        content: "# ";
+        color: var(--gray-color);
+      }
+      .project-hero {
+        max-width: 100%;
+        width: 100%;
+        height: auto;
+        display: block;
+        border-radius: 6px;
+        margin: 0 0 1.25rem;
+      }
+      .project-meta {
+        list-style: none;
+        padding: 0;
+        margin: 0 0 1.25rem;
+        display: flex;
+        flex-direction: column;
+        gap: 0.6rem;
+        font-family: var(--vp-font-family-mono);
+        font-size: 0.9rem;
+      }
+      .project-frontmatter-item {
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+      }
+      @media (min-width: 640px) {
+        .project-frontmatter-item {
+          flex-direction: row;
+          align-items: center;
+          gap: 0.75rem;
+        }
+      }
+      .project-frontmatter-item small {
+        background: var(--accent);
+        color: var(--main-bg-color);
+        padding: 0.1rem 0.45rem;
+        font-weight: 700;
+        min-width: 95px;
+        display: inline-block;
+        letter-spacing: 0.04em;
+        font-size: 0.78rem;
+      }
+      .project-meta a {
+        color: var(--main-color);
+        text-decoration: underline;
+        text-decoration-color: var(--accent);
+        text-underline-offset: 4px;
+        word-break: break-all;
+      }
+      .project-meta a:hover {
+        color: var(--accent);
+      }
+      .prose :global(img) {
+        max-width: 100%;
+        height: auto;
+        display: block;
+        border-radius: 6px;
+        margin: 1rem 0;
+      }
+      /* Hide Typst-generated Table of Contents on project pages */
+      .prose :global(.outline),
+      .prose :global(.outline + hr),
+      .prose :global(details.outline),
+      .prose :global(.toc),
+      .prose :global(nav.table-of-contents),
+      .prose :global(nav[aria-label*="Outline" i]),
+      .prose :global(nav[aria-label*="Table of Contents" i]) {
+        display: none !important;
+      }
+    </style>
+  </head>
+  <body>
+    <Header />
+    <main>
+      <section class="project-card">
+        <h1 class="project-title">{project.data.title}</h1>
+        {heroImage && (
+          <img class="project-hero" src={heroImage} alt={heroAlt} />
+        )}
+        <ul class="project-meta">
+          {meta.platform && (
+            <li class="project-frontmatter-item">
+              <small>PLATFORM</small>
+              <span>{meta.platform}</span>
+            </li>
+          )}
+          {meta.stack && meta.stack.length > 0 && (
+            <li class="project-frontmatter-item">
+              <small>STACK</small>
+              <span>{meta.stack.join(" · ")}</span>
+            </li>
+          )}
+          {meta.website && (
+            <li class="project-frontmatter-item">
+              <small>WEBSITE</small>
+              <a href={meta.website} target="_blank" rel="noopener noreferrer">
+                {meta.website}
+              </a>
+            </li>
+          )}
+          {meta.github && (
+            <li class="project-frontmatter-item">
+              <small>GITHUB</small>
+              <a href={meta.github} target="_blank" rel="noopener noreferrer">
+                {meta.github}
+              </a>
+            </li>
+          )}
+        </ul>
+        <hr />
+        <div class="prose">
+          <Content />
+        </div>
+      </section>
+    </main>
+    <Footer />
+  </body>
+</html>

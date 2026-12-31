@@ -1,19 +1,18 @@
 ---
 import type { CollectionEntry } from "astro:content";
 import { getCollection } from "astro:content";
-
 import { LikeReaction } from "@myriaddreamin/tylant-like-reaction";
 import { CommentList } from "@myriaddreamin/tylant-comment";
 import { PostClick } from "@myriaddreamin/tylant";
 import { TagList } from "@myriaddreamin/tylant";
 import { renderComment } from "@myriaddreamin/tylant";
 import { ArchiveRef } from "@myriaddreamin/tylant-pdf-archive";
-
 import BaseHead from "$components/BaseHead.astro";
 import Header from "$components/Header.astro";
 import Footer from "$components/Footer.astro";
 import FormattedDate from "$components/FormattedDate.astro";
 import {
+  kUrlBase,
   kEnableClick,
   kArticleStats,
   kEnableComment,
@@ -25,18 +24,32 @@ import {
 interface IdExt {
   id: string;
 }
+type Props = Omit<CollectionEntry<"blog">["data"], "date"> & {
+  date?: Date;
+  showDate?: boolean;
+} & (IdExt | { id: false });
 
-type Props = CollectionEntry<"blog">["data"] & (IdExt | { id: false });
-
-const { id, title, description, date, updatedDate, tags, author, ...rest } =
-  Astro.props;
+const {
+  id,
+  title,
+  description,
+  date,
+  updatedDate,
+  tags,
+  showDate = true,
+} = Astro.props;
 const stat: { like?: number; click?: number } =
   ((kEnableClick || kEnableReaction) &&
     kArticleStats.find((stat) => stat.id === id)) ||
   {};
 const click = stat.click || 0;
 const like = stat.like || 0;
-const pdfArchives = await getCollection("archive");
+const pdfArchives = kEnableArchive ? await getCollection("archive") : [];
+const pdfUrl = id ? `${kUrlBase}/article/${id}.pdf` : null;
+const hasDate = showDate && Boolean(date);
+const hasAnnotation =
+  hasDate || Boolean(id && kEnableClick) || Boolean(id && kEnableReaction);
+const hasMetaRow = hasAnnotation || Boolean(pdfUrl);
 ---
 
 <html lang="en">
@@ -76,20 +89,51 @@ const pdfArchives = await getCollection("archive");
       .title h1 {
         margin: 0 0 0.5em 0;
       }
+      .meta-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75em;
+        margin-bottom: 0.5em;
+      }
       .annotation {
         color: var(--gray-color);
         display: flex;
+        flex-wrap: wrap;
         gap: 0.5em;
-        margin-bottom: 0.5em;
       }
-      .last-updated-on,
-      .click-count,
-      .like-count {
-        font-style: italic;
+      .pdf-download-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.45em;
+        padding: 0.4em 0.85em;
+        font-size: 0.85rem;
+        font-weight: 600;
+        color: var(--main-color);
+        background: var(--raw-bg-color);
+        border: 1px solid var(--accent);
+        border-radius: 6px;
+        text-decoration: none;
+        transition: background 0.15s ease, color 0.15s ease;
+      }
+      .pdf-download-btn:hover {
+        background: var(--accent);
+        color: #fff;
+        text-decoration: none;
+      }
+      .pdf-download-btn svg {
+        width: 1em;
+        height: 1em;
+        fill: currentColor;
       }
       ul.tags {
         list-style: none;
         padding: 0;
+      }
+      .title ul.tags {
+        max-width: none;
+        margin: 0.25em 0 0.9em 0;
       }
       .tags li {
         display: inline-block;
@@ -102,88 +146,79 @@ const pdfArchives = await getCollection("archive");
       .tags a:hover {
         text-decoration: underline;
       }
-      .outline {
-        text-align: left;
-      }
-
-      .outline-item {
-        line-height: 1.8889;
-      }
-      .outline-item.x-heading-1 {
-        margin-left: 0em;
-      }
-      .outline-item.x-heading-2 {
-        margin-left: 1em;
-      }
-      .outline-item.x-heading-3 {
-        margin-left: 2em;
-      }
-      .outline-item.x-heading-4 {
-        margin-left: 3em;
-      }
-      .outline-item.x-heading-5 {
-        margin-left: 4em;
-      }
     </style>
     {id && kEnableClick && <PostClick id={id} />}
   </head>
-
   <body>
     <Header articleId={id || undefined} />
     <main>
       <article>
         <div class="prose">
           <section class="title" aria-label="Title">
-            <div class="annotation">
-              <div class="date">
-                <FormattedDate date={date} />
-                {
-                  updatedDate && (
-                    <>
-                      <span class="last-updated-on">
-                        , Last updated on{" "}
-                        <FormattedDate date={updatedDate || date} />
-                      </span>
-                    </>
-                  )
-                }
-              </div>
-              {
-                id && kEnableClick && (
-                  <>
-                    <span>·</span>
-                    <div class="click-count">
-                      {click} {click === 1 ? "view" : "views"}
+            {
+              hasMetaRow && (
+                <div class="meta-row">
+                  {hasAnnotation && (
+                    <div class="annotation">
+                      {hasDate && date && (
+                        <div class="date">
+                          <FormattedDate date={date} />
+                          {updatedDate && (
+                            <span class="last-updated-on">
+                              , Last updated on{" "}
+                              <FormattedDate date={updatedDate || date} />
+                            </span>
+                          )}
+                        </div>
+                      )}
+                      {id && kEnableClick && (
+                        <>
+                          {hasDate && <span>·</span>}
+                          <div class="click-count">
+                            {click} {click === 1 ? "view" : "views"}
+                          </div>
+                        </>
+                      )}
+                      {id && kEnableReaction && (
+                        <>
+                          <span>·</span>
+                          <span class="like-count">
+                            {like} {like === 1 ? "like" : "likes"}
+                          </span>
+                        </>
+                      )}
+                      {id && kEnableReaction && (
+                        <>
+                          <span>·</span>
+                          <LikeReaction articleId={id} />
+                        </>
+                      )}
                     </div>
-                  </>
-                )
-              }
-              {
-                id && kEnableReaction && (
-                  <>
-                    <span>·</span>
-                    <span class="like-count">
-                      {like} {like === 1 ? "like" : "likes"}
-                    </span>
-                  </>
-                )
-              }
-              {
-                id && kEnableReaction && (
-                  <>
-                    <span>·</span>
-                    <LikeReaction articleId={id} />
-                  </>
-                )
-              }
-            </div>
+                  )}
+                  {pdfUrl && (
+                    <a
+                      class="pdf-download-btn"
+                      href={pdfUrl}
+                      download={`${id}.pdf`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M12 16l-5-5h3V4h4v7h3l-5 5zm-7 2h14v2H5v-2z" />
+                      </svg>
+                      <span>Download PDF</span>
+                    </a>
+                  )}
+                </div>
+              )
+            }
             <h1>{title}</h1>
+            {tags && tags.length > 0 && <TagList tags={tags} />}
             {
               id && kEnableArchive && pdfArchives.length > 0 && (
                 <ArchiveRef
                   articleId={id || undefined}
                   pdfArchives={pdfArchives}
-                  {...rest}
                 />
               )
             }
@@ -192,7 +227,6 @@ const pdfArchives = await getCollection("archive");
           <slot />
         </div>
       </article>
-      {tags && <TagList tags={tags} />}
       {
         id && kEnableComment && (
           <CommentList

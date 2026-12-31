@@ -1,0 +1,22 @@
+{
+  "framework": "astro",
+  "buildCommand": "pnpm build",
+  "outputDirectory": "dist",
+  "redirects": [
+    {
+      "source": "/blog",
+      "destination": "/article",
+      "permanent": true
+    },
+    {
+      "source": "/blog/:slug",
+      "destination": "/article/:slug",
+      "permanent": true
+    },
+    {
+      "source": "/card-redirect",
+      "destination": "/",
+      "permanent": true
+    }
+  ]
+}
